@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تحويل الصوت لنص - عربي مصري</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        
+        h1 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            flex: 1;
+            min-width: 150px;
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        
+        #recordBtn {
+            background: #667eea;
+            color: white;
+        }
+        
+        #recordBtn:hover:not(:disabled) {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        #recordBtn.recording {
+            background: #e74c3c;
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        #stopBtn {
+            background: #e74c3c;
+            color: white;
+        }
+        
+        #stopBtn:hover:not(:disabled) {
+            background: #c0392b;
+            transform: translateY(-2px);
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .status {
+            text-align: center;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            min-height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .status.recording {
+            background: #ffe5e5;
+            color: #e74c3c;
+        }
+        
+        .status.processing {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .output {
+            background: #f8f9fa;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            padding: 20px;
+            min-height: 150px;
+            font-size: 18px;
+            line-height: 1.8;
+            color: #333;
+            white-space: pre-wrap;
+        }
+        
+        .output:empty::before {
+            content: 'النص المحول سيظهر هنا...';
+            color: #999;
+        }
+        
+        .timer {
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+        
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .actions button {
+            background: #28a745;
+            color: white;
+            font-size: 14px;
+            padding: 10px 20px;
+        }
+        
+        .actions button:hover:not(:disabled) {
+            background: #218838;
+        }
+        
+        .loader {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 تحويل الصوت لنص</h1>
+        <p class="subtitle">تحدث بالعربي المصري وشوف السحر!</p>
+        
+        <div class="timer" id="timer">00:00</div>
+        
+        <div class="controls">
+            <button id="recordBtn">
+                <span>🎙️</span>
+                <span>ابدأ التسجيل</span>
+            </button>
+            <button id="stopBtn" disabled>
+                <span>⏹️</span>
+                <span>وقف التسجيل</span>
+            </button>
+        </div>
+        
+        <div class="status" id="status">جاهز للتسجيل</div>
+        
+        <div class="output" id="output"></div>
+        
+        <div class="actions">
+            <button id="copyBtn" disabled>
+                <span>📋</span>
+                <span>نسخ النص</span>
+            </button>
+            <button id="clearBtn" disabled>
+                <span>🗑️</span>
+                <span>مسح الكل</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let mediaRecorder;
+        let audioChunks = [];
+        let timerInterval;
+        let seconds = 0;
+        
+        const recordBtn = document.getElementById('recordBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const status = document.getElementById('status');
+        const output = document.getElementById('output');
+        const copyBtn = document.getElementById('copyBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const timerDisplay = document.getElementById('timer');
+        
+        function updateTimer() {
+            seconds++;
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            timerDisplay.textContent = 
+                `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+        
+        function resetTimer() {
+            seconds = 0;
+            timerDisplay.textContent = '00:00';
+            if (timerInterval) {
+                clearInterval(timerInterval);
+            }
+        }
+        
+        function updateStatus(message, type = '') {
+            status.textContent = message;
+            status.className = 'status ' + type;
+        }
+        
+        recordBtn.addEventListener('click', async () => {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+                
+                mediaRecorder.ondataavailable = (event) => {
+                    audioChunks.push(event.data);
+                };
+                
+                mediaRecorder.onstop = async () => {
+                    resetTimer();
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                    await transcribeAudio(audioBlob);
+                    stream.getTracks().forEach(track => track.stop());
+                };
+                
+                mediaRecorder.start();
+                resetTimer();
+                timerInterval = setInterval(updateTimer, 1000);
+                
+                recordBtn.disabled = true;
+                recordBtn.classList.add('recording');
+                stopBtn.disabled = false;
+                updateStatus('🔴 جاري التسجيل... اتكلم دلوقتي', 'recording');
+                
+            } catch (error) {
+                console.error('Error accessing microphone:', error);
+                updateStatus('❌ مش قادر أوصل للميكروفون. تأكدي من إعطاء الإذن للموقع', 'error');
+            }
+        });
+        
+        stopBtn.addEventListener('click', () => {
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+                recordBtn.disabled = false;
+                recordBtn.classList.remove('recording');
+                stopBtn.disabled = true;
+                updateStatus('⏳ بيحول الكلام لنص...', 'processing');
+            }
+        });
+        
+        async function transcribeAudio(audioBlob) {
+            try {
+                const formData = new FormData();
+                formData.append('file', audioBlob, 'audio.webm');
+                formData.append('model', 'whisper-1');
+                formData.append('language', 'ar');
+                formData.append('response_format', 'text');
+                
+                updateStatus('⏳ جاري التحويل...', 'processing');
+                
+                // استخدام Netlify Function
+                const response = await fetch('/.netlify/functions/transcribe', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'فشل التحويل');
+                }
+                
+                const data = await response.json();
+                const text = data.text;
+                
+                if (text && text.trim()) {
+                    output.textContent = text;
+                    updateStatus('✅ تم التحويل بنجاح!', 'success');
+                    copyBtn.disabled = false;
+                    clearBtn.disabled = false;
+                } else {
+                    output.textContent = '';
+                    updateStatus('⚠️ مافيش صوت اتسجل', 'error');
+                }
+                
+            } catch (error) {
+                console.error('Transcription error:', error);
+                updateStatus('❌ حصل خطأ: ' + error.message, 'error');
+            }
+        }
+        
+        copyBtn.addEventListener('click', () => {
+            const text = output.textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                const originalText = copyBtn.innerHTML;
+                copyBtn.innerHTML = '<span>✅</span><span>تم النسخ!</span>';
+                setTimeout(() => {
+                    copyBtn.innerHTML = originalText;
+                }, 2000);
+            });
+        });
+        
+        clearBtn.addEventListener('click', () => {
+            output.textContent = '';
+            updateStatus('جاهز للتسجيل', '');
+            copyBtn.disabled = true;
+            clearBtn.disabled = true;
+            resetTimer();
+        });
+        
+        // التحقق من دعم المتصفح
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            updateStatus('❌ المتصفح مش بيدعم تسجيل الصوت', 'error');
+            recordBtn.disabled = true;
+        }
+    </script>
+</body>
+</html>

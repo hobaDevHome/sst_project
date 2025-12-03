@@ -1,0 +1,8 @@
+{
+  "name": "arabic-speech-to-text-netlify",
+  "version": "1.0.0",
+  "description": "تحويل الصوت العربي لنص باستخدام Netlify Functions و OpenAI Whisper",
+  "dependencies": {
+    "node-fetch": "^2.7.0"
+  }
+}
